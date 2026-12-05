@@ -1,0 +1,5 @@
+# Copy this file to android/key.properties (never commit android/key.properties to Git)
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=nexus_release
+storeFile=../../nexus-release-key.jks

@@ -1,0 +1,94 @@
+import java.util.Properties
+import org.gradle.api.GradleException
+
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+def isReleaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.toLowerCase().contains("release")
+}
+
+if (isReleaseTaskRequested) {
+    if (!keystorePropertiesFile.exists()) {
+        throw new GradleException(
+            "Release signing is not configured: android/key.properties is missing. " +
+            "See android/key.properties.example. Debug keystore is forbidden for release builds."
+        )
+    }
+    def requiredProps = ["storeFile", "storePassword", "keyAlias", "keyPassword"]
+    def missingProps = requiredProps.findAll { !keystoreProperties.getProperty(it)?.trim() }
+    if (!missingProps.isEmpty()) {
+        throw new GradleException(
+            "Release signing is incomplete in android/key.properties. Missing: ${missingProps.join(', ')}"
+        )
+    }
+    def resolvedStoreFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+    if (!resolvedStoreFile.exists()) {
+        throw new GradleException(
+            "Release keystore file not found at: ${resolvedStoreFile.absolutePath}"
+        )
+    }
+}
+
+android {
+    namespace = "com.nexus.smarthome.nexus_smart_home"
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_1_8
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "com.nexus.smarthome.nexus_smart_home"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = 24
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias keystoreProperties.getProperty("keyAlias")
+                keyPassword keystoreProperties.getProperty("keyPassword")
+                storeFile keystoreProperties.getProperty("storeFile") ? rootProject.file(keystoreProperties.getProperty("storeFile")) : null
+                storePassword keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.debug
+        }
+        release {
+            signingConfig = signingConfigs.release
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}

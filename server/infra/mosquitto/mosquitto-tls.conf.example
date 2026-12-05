@@ -1,0 +1,18 @@
+# NEXUS Mosquitto Production TLS Configuration Template
+# Copy/mount alongside trusted CA, server cert, and private key in production.
+
+persistence true
+persistence_location /mosquitto/data/
+log_dest stdout
+
+allow_anonymous false
+password_file /mosquitto/config/passwd
+acl_file /mosquitto/config/aclfile
+
+# Production MQTTS (TLS 1.2+)
+listener 8883
+cafile /mosquitto/certs/ca.crt
+certfile /mosquitto/certs/server.crt
+keyfile /mosquitto/certs/server.key
+tls_version tlsv1.2
+require_certificate false

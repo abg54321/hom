@@ -1,0 +1,9 @@
+# NEXUS MQTT Access Control List (ACL) — Topic Isolation
+
+# Backend server user has full read/write over nexus/#
+user nexus_backend
+topic readwrite nexus/#
+
+# Each provisioned ESP32 device user (e.g. esp32_<homeId>_<deviceId>)
+# Pattern isolates topics strictly by client/home ownership
+pattern readwrite nexus/%u/#
