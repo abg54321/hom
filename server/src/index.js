@@ -13,8 +13,8 @@ async function bootstrap() {
     simulationEngine.start();
   }
 
-  const server = app.listen(env.port, () => {
-    console.log(`NEXUS Phase 04 backend listening on http://localhost:${env.port}`);
+  const server = app.listen(env.port, '0.0.0.0', () => {
+    console.log(`NEXUS backend listening on http://0.0.0.0:${env.port}`);
   });
 
   const shutdown = async () => {
