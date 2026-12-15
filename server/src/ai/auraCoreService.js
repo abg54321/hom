@@ -87,9 +87,22 @@ export async function processAuraMessage(userId, message) {
       [home.id]
     )
   ).rows;
-  const ctxMem = (
+  const rawCtxMem = (
     await query(`SELECT * FROM aura_context_memory WHERE user_id = $1`, [userId])
   ).rows[0];
+  // Expire pending multi-turn clarification after 5 minutes while preserving last room/device context
+  const ctxMem =
+    rawCtxMem &&
+    rawCtxMem.pending_intent &&
+    rawCtxMem.updated_at &&
+    Date.now() - new Date(rawCtxMem.updated_at).getTime() > 5 * 60 * 1000
+      ? {
+          ...rawCtxMem,
+          pending_intent: null,
+          pending_device_type: null,
+          pending_params_json: null,
+        }
+      : rawCtxMem;
 
   await query(
     `INSERT INTO aura_conversations (user_id, home_id, role, content) VALUES ($1, $2, 'user', $3)`,
@@ -128,28 +141,32 @@ export async function processAuraMessage(userId, message) {
       });
       if (resp.ok) {
         const data = await resp.json();
-        providerUsed = 'openrouter';
-        const replyText = data.choices?.[0]?.message?.content || '';
-        const elapsed = Date.now() - started;
-        await logAiRequest({
-          userId,
-          provider: 'openrouter',
-          model: config.model,
-          promptTokens: data.usage?.prompt_tokens ?? 0,
-          completionTokens: data.usage?.completion_tokens ?? 0,
-          responseTimeMs: elapsed,
-        });
-        await query(
-          `INSERT INTO aura_conversations (user_id, home_id, role, content, execution_status)
-           VALUES ($1, $2, 'assistant', $3, 'ok')`,
-          [userId, home.id, replyText]
-        );
-        return {
-          reply: replyText,
-          provider: 'openrouter',
-          structuredIntent,
-          executionStatus: 'ok',
-        };
+        const replyText = String(data.choices?.[0]?.message?.content || '').trim();
+        if (replyText) {
+          providerUsed = 'openrouter';
+          const elapsed = Date.now() - started;
+          await logAiRequest({
+            userId,
+            provider: 'openrouter',
+            model: config.model,
+            promptTokens: data.usage?.prompt_tokens ?? 0,
+            completionTokens: data.usage?.completion_tokens ?? 0,
+            responseTimeMs: elapsed,
+          });
+          await query(
+            `INSERT INTO aura_conversations (user_id, home_id, role, content, execution_status)
+             VALUES ($1, $2, 'assistant', $3, 'ok')`,
+            [userId, home.id, replyText]
+          );
+          const suggestions = await generateProactiveSuggestions(userId);
+          return {
+            reply: replyText,
+            provider: 'openrouter',
+            structuredIntent,
+            executionStatus: 'ok',
+            suggestions,
+          };
+        }
       } else {
         await logAiRequest({
           userId,
@@ -286,7 +303,12 @@ export async function processAuraMessage(userId, message) {
             lastDeviceId: target.id,
           });
           actionCard = execRes.device;
-          reply = `تم تنفيذ الأمر على ${target.name_ar} بنجاح.`;
+          if (execRes.hardwareAcknowledged === false) {
+            executionStatus = 'pending_hardware_ack';
+            reply = `تم إرسال الأمر إلى الجهاز الفعلي ${target.name_ar} عبر MQTT، وبانتظار تأكيد التنفيذ من الهاردوير.`;
+          } else {
+            reply = `تم تنفيذ الأمر على ${target.name_ar} بنجاح.`;
+          }
         }
       }
     }

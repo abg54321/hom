@@ -43,7 +43,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context, ) {
+  Widget build(
+    BuildContext context,
+  ) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
@@ -81,8 +83,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 auth.isAuthenticated
                     ? Icons.verified_user_rounded
                     : Icons.person_outline_rounded,
-                color:
-                    auth.isAuthenticated ? NexusColors.emerald : NexusColors.cyan,
+                color: auth.isAuthenticated
+                    ? NexusColors.emerald
+                    : NexusColors.cyan,
               ),
               title: Text(
                 auth.isAuthenticated
@@ -97,8 +100,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               trailing: auth.isAuthenticated
                   ? TextButton(
-                      onPressed: () =>
-                          ref.read(authProvider.notifier).logout(),
+                      onPressed: () => ref.read(authProvider.notifier).logout(),
                       child: Text(l10n.tr('خروج', 'Logout'),
                           style: const TextStyle(color: NexusColors.rose)),
                     )
@@ -222,8 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   TextFormField(
                     initialValue: settings.manualCity ?? '',
                     decoration: InputDecoration(
-                      labelText: l10n.tr(
-                          'اسم المدينة (مثال: Baghdad أو Erbil)',
+                      labelText: l10n.tr('اسم المدينة (مثال: Baghdad أو Erbil)',
                           'City Name (e.g. Baghdad)'),
                       suffixIcon: const Icon(Icons.search_rounded),
                     ),
@@ -248,7 +249,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     dropdownColor: NexusColors.bgNavy,
                     items: const [
                       DropdownMenuItem(value: 'C', child: Text('Celsius (°C)')),
-                      DropdownMenuItem(value: 'F', child: Text('Fahrenheit (°F)')),
+                      DropdownMenuItem(
+                          value: 'F', child: Text('Fahrenheit (°F)')),
                     ],
                     onChanged: (v) {
                       if (v != null) {
@@ -305,8 +307,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.volume_up_rounded,
                       color: NexusColors.cyan),
-                  title: Text(
-                      l10n.tr('نطق ردود AURA صوتياً', 'Voice Auto-Speak')),
+                  title:
+                      Text(l10n.tr('نطق ردود AURA صوتياً', 'Voice Auto-Speak')),
                   value: settings.voiceAutoSpeak,
                   onChanged: (v) =>
                       notifier.update(settings.copyWith(voiceAutoSpeak: v)),
@@ -330,8 +332,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.tr('إعدادات الخادم وتعرفة الطاقة',
-                      'Server & Energy Tariff'),
+                  l10n.tr(
+                      'إعدادات الخادم وتعرفة الطاقة', 'Server & Energy Tariff'),
                   style: const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: 15),
                 ),
@@ -342,8 +344,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     labelText: l10n.tr('رابط الخادم', 'Backend URL'),
                   ),
                   onFieldSubmitted: (v) async {
+                    final trimmed = v.trim();
+                    final err = AppConstants.validateBackendUrl(trimmed);
+                    if (err != null) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(err)),
+                      );
+                      return;
+                    }
                     await notifier
-                        .update(settings.copyWith(backendUrl: v.trim()));
+                        .update(settings.copyWith(backendUrl: trimmed));
                     _loadStatuses();
                   },
                 ),
@@ -359,8 +370,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onFieldSubmitted: (v) {
                     final parsed = double.tryParse(v);
                     if (parsed != null && parsed > 0) {
-                      notifier.update(
-                          settings.copyWith(electricityTariff: parsed));
+                      notifier
+                          .update(settings.copyWith(electricityTariff: parsed));
                     }
                   },
                 ),
@@ -378,8 +389,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               leading: const Icon(Icons.bug_report_rounded,
                   color: NexusColors.amber),
               title: Text(l10n.tr('تشخيص المطورين', 'Developer Diagnostics')),
-              subtitle: Text(l10n.tr(
-                  'حالة قاعدة البيانات والمحاكاة و AURA',
+              subtitle: Text(l10n.tr('حالة قاعدة البيانات والمحاكاة و AURA',
                   'DB, Simulation & AURA Health')),
               trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
             ),
@@ -390,7 +400,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               leading:
                   Icon(Icons.info_outline_rounded, color: NexusColors.cyan),
-              title: Text('NEXUS Smart Home AI — Phase 01'),
+              title: Text('NEXUS Smart Home AI'),
               subtitle: Text(
                   'v${AppConstants.appVersion} • SQLite v${AppConstants.dbSchemaVersion}'),
             ),

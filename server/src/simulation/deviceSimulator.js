@@ -15,16 +15,26 @@ export function applyDeviceCommand(device, command, params = {}) {
     case 'turn_off':
       isOn = false;
       break;
-    case 'set_brightness':
+    case 'set_brightness': {
       if (type !== 'light') throw new Error('set_brightness only applies to lights');
+      const brightnessVal = Number(params.brightness ?? 80);
+      if (!Number.isFinite(brightnessVal)) {
+        throw new Error('brightness must be a valid number');
+      }
       isOn = true;
-      state.brightness = Math.min(100, Math.max(0, Number(params.brightness ?? 80)));
+      state.brightness = Math.min(100, Math.max(0, brightnessVal));
       break;
-    case 'set_temperature':
+    }
+    case 'set_temperature': {
       if (type !== 'ac') throw new Error('set_temperature only applies to air conditioners');
+      const tempVal = Number(params.temperature ?? 24);
+      if (!Number.isFinite(tempVal)) {
+        throw new Error('temperature must be a valid number');
+      }
       isOn = true;
-      state.targetTemp = Math.min(30, Math.max(16, Number(params.temperature ?? 24)));
+      state.targetTemp = Math.min(30, Math.max(16, tempVal));
       break;
+    }
     case 'set_mode':
       if (type !== 'ac') throw new Error('set_mode only applies to air conditioners');
       if (!['cool', 'heat', 'auto'].includes(params.mode)) {

@@ -36,8 +36,7 @@ class DeviceDetailScreen extends ConsumerWidget {
           body: NexusErrorState(message: e.toString()),
         ),
         data: (home) {
-          final dev =
-              home.devices.where((d) => d.id == deviceId).firstOrNull;
+          final dev = home.devices.where((d) => d.id == deviceId).firstOrNull;
           if (dev == null) {
             return Scaffold(
               backgroundColor: Colors.transparent,
@@ -101,7 +100,8 @@ class DeviceDetailScreen extends ConsumerWidget {
                           if (dev.type == DeviceType.lock && dev.isLocked) {
                             final ok = await GlassDialog.confirm(
                               context,
-                              title: l10n.tr('تأكيد فتح القفل', 'Confirm Unlock'),
+                              title:
+                                  l10n.tr('تأكيد فتح القفل', 'Confirm Unlock'),
                               message: l10n.tr(
                                 'هل أنت متأكد من فتح القفل الذكي؟',
                                 'Are you sure you want to unlock this smart lock?',
@@ -112,7 +112,9 @@ class DeviceDetailScreen extends ConsumerWidget {
                             );
                             if (ok != true) return;
                           }
-                          await ref.read(homeProvider.notifier).toggleDevice(dev);
+                          await ref
+                              .read(homeProvider.notifier)
+                              .toggleDevice(dev);
                         },
                       ),
                     ],
@@ -201,6 +203,14 @@ class DeviceDetailScreen extends ConsumerWidget {
                     ..['brightness'] = v.round();
                   ref.read(homeProvider.notifier).updateDevice(
                         dev.copyWith(isOn: true, state: next),
+                        logActivity: false,
+                      );
+                },
+                onChangeEnd: (v) {
+                  final next = Map<String, dynamic>.from(dev.state)
+                    ..['brightness'] = v.round();
+                  ref.read(homeProvider.notifier).updateDevice(
+                        dev.copyWith(isOn: true, state: next),
                       );
                 },
               ),
@@ -257,6 +267,14 @@ class DeviceDetailScreen extends ConsumerWidget {
                 divisions: 14,
                 value: dev.targetTemp.clamp(16, 30),
                 onChanged: (v) {
+                  final next = Map<String, dynamic>.from(dev.state)
+                    ..['targetTemp'] = v;
+                  ref.read(homeProvider.notifier).updateDevice(
+                        dev.copyWith(isOn: true, state: next),
+                        logActivity: false,
+                      );
+                },
+                onChangeEnd: (v) {
                   final next = Map<String, dynamic>.from(dev.state)
                     ..['targetTemp'] = v;
                   ref.read(homeProvider.notifier).updateDevice(

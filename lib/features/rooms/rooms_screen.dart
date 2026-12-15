@@ -5,6 +5,7 @@ import '../../app/localization/app_localizations.dart';
 import '../../app/theme/nexus_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/room_model.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/home_provider.dart';
 import '../../shared/widgets/empty_error_loading.dart';
 import '../../shared/widgets/glass_bottom_sheet.dart';
@@ -41,79 +42,86 @@ class RoomsScreen extends ConsumerWidget {
 
     try {
       await GlassBottomSheet.show(
-      context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              room == null
-                  ? l10n.tr('إضافة غرفة جديدة', 'Add New Room')
-                  : l10n.tr('تعديل الغرفة', 'Edit Room'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: arCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.tr('الاسم بالعربية', 'Arabic Name'),
+        context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                room == null
+                    ? l10n.tr('إضافة غرفة جديدة', 'Add New Room')
+                    : l10n.tr('تعديل الغرفة', 'Edit Room'),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: enCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.tr('الاسم بالإنجليزية', 'English Name'),
+              const SizedBox(height: 14),
+              TextField(
+                controller: arCtrl,
+                decoration: InputDecoration(
+                  labelText: l10n.tr('الاسم بالعربية', 'Arabic Name'),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: iconKey,
-              dropdownColor: NexusColors.bgNavy,
-              items: const [
-                DropdownMenuItem(value: 'living', child: Text('Living / صالة')),
-                DropdownMenuItem(value: 'bedroom', child: Text('Bedroom / نوم')),
-                DropdownMenuItem(value: 'kitchen', child: Text('Kitchen / مطبخ')),
-                DropdownMenuItem(value: 'garage', child: Text('Garage / كراج')),
-                DropdownMenuItem(value: 'terrace', child: Text('Terrace / طارمة')),
-              ],
-              onChanged: (v) => setState(() => iconKey = v ?? 'living'),
-            ),
-            SwitchListTile(
-              title: Text(l10n.tr('مساحة خارجية', 'Outdoor Space')),
-              value: isOutdoor,
-              onChanged: (v) => setState(() => isOutdoor = v),
-            ),
-            const SizedBox(height: 12),
-            GlassButton(
-              label: l10n.tr('حفظ', 'Save'),
-              onPressed: () async {
-                if (arCtrl.text.trim().isEmpty && enCtrl.text.trim().isEmpty) {
-                  return;
-                }
-                final model = RoomModel(
-                  id: room?.id ?? 'room_${const Uuid().v4().substring(0, 6)}',
-                  nameAr: arCtrl.text.trim().isEmpty
-                      ? enCtrl.text.trim()
-                      : arCtrl.text.trim(),
-                  nameEn: enCtrl.text.trim().isEmpty
-                      ? arCtrl.text.trim()
-                      : enCtrl.text.trim(),
-                  iconKey: iconKey,
-                  temperature: room?.temperature ?? 24.0,
-                  humidity: room?.humidity ?? 45.0,
-                  isOutdoor: isOutdoor,
-                  sortOrder: room?.sortOrder ?? 10,
-                );
-                await ref.read(homeProvider.notifier).upsertRoom(model);
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-            ),
-          ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: enCtrl,
+                decoration: InputDecoration(
+                  labelText: l10n.tr('الاسم بالإنجليزية', 'English Name'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: iconKey,
+                dropdownColor: NexusColors.bgNavy,
+                items: const [
+                  DropdownMenuItem(
+                      value: 'living', child: Text('Living / صالة')),
+                  DropdownMenuItem(
+                      value: 'bedroom', child: Text('Bedroom / نوم')),
+                  DropdownMenuItem(
+                      value: 'kitchen', child: Text('Kitchen / مطبخ')),
+                  DropdownMenuItem(
+                      value: 'garage', child: Text('Garage / كراج')),
+                  DropdownMenuItem(
+                      value: 'terrace', child: Text('Terrace / طارمة')),
+                ],
+                onChanged: (v) => setState(() => iconKey = v ?? 'living'),
+              ),
+              SwitchListTile(
+                title: Text(l10n.tr('مساحة خارجية', 'Outdoor Space')),
+                value: isOutdoor,
+                onChanged: (v) => setState(() => isOutdoor = v),
+              ),
+              const SizedBox(height: 12),
+              GlassButton(
+                label: l10n.tr('حفظ', 'Save'),
+                onPressed: () async {
+                  if (arCtrl.text.trim().isEmpty &&
+                      enCtrl.text.trim().isEmpty) {
+                    return;
+                  }
+                  final model = RoomModel(
+                    id: room?.id ?? 'room_${const Uuid().v4().substring(0, 6)}',
+                    nameAr: arCtrl.text.trim().isEmpty
+                        ? enCtrl.text.trim()
+                        : arCtrl.text.trim(),
+                    nameEn: enCtrl.text.trim().isEmpty
+                        ? arCtrl.text.trim()
+                        : enCtrl.text.trim(),
+                    iconKey: iconKey,
+                    temperature: room?.temperature ?? 24.0,
+                    humidity: room?.humidity ?? 45.0,
+                    isOutdoor: isOutdoor,
+                    sortOrder: room?.sortOrder ?? 10,
+                  );
+                  await ref.read(homeProvider.notifier).upsertRoom(model);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
     } finally {
       arCtrl.dispose();
       enCtrl.dispose();
@@ -125,6 +133,7 @@ class RoomsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final isAr = l10n.isArabic;
     final homeAsync = ref.watch(homeProvider);
+    final tempUnit = ref.watch(settingsProvider).temperatureUnit;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -192,7 +201,7 @@ class RoomsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${NexusFormatters.formatTemp(room.temperature)} • ${NexusFormatters.formatHumidity(room.humidity)} • ${NexusFormatters.formatWatts(watts)}',
+                            '${NexusFormatters.formatTemp(room.temperature, unit: tempUnit)} • ${NexusFormatters.formatHumidity(room.humidity)} • ${NexusFormatters.formatWatts(watts)}',
                             style: const TextStyle(
                               fontSize: 12,
                               color: NexusColors.textSecondary,

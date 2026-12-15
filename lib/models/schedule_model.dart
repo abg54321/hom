@@ -79,8 +79,9 @@ class ScheduleModel {
   factory ScheduleModel.fromMap(Map<String, dynamic> map) {
     List<int> days = [1, 2, 3, 4, 5, 6, 7];
     try {
-      final list = jsonDecode(map['weekdays_json'] as String? ?? '[1,2,3,4,5,6,7]')
-          as List<dynamic>;
+      final list =
+          jsonDecode(map['weekdays_json'] as String? ?? '[1,2,3,4,5,6,7]')
+              as List<dynamic>;
       days = list.map((e) => (e as num).toInt()).toList();
     } catch (_) {}
     return ScheduleModel(

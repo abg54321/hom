@@ -31,7 +31,8 @@ void main() {
 
     // 1. Dashboard & Arabic RTL check
     expect(find.text('منزل NEXUS الذكي'), findsOneWidget);
-    final dir = Directionality.of(tester.element(find.text('منزل NEXUS الذكي')));
+    final dir =
+        Directionality.of(tester.element(find.text('منزل NEXUS الذكي')));
     expect(dir, TextDirection.rtl);
 
     // 2. Navigate to Rooms tab ("الغرف")

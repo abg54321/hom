@@ -324,7 +324,8 @@ class AiClientService {
         break;
     }
 
-    final updated = dev.copyWith(isOn: isOn, state: state, updatedAt: DateTime.now());
+    final updated =
+        dev.copyWith(isOn: isOn, state: state, updatedAt: DateTime.now());
     final finalDev = updated.copyWith(
       powerWatts: SimulationEngine.computeDeviceWatts(updated),
     );
@@ -348,7 +349,8 @@ class AiClientService {
     final text = msg.trim().toLowerCase();
 
     if (text.contains('طارمة') || text.contains('terrace')) {
-      final turnOff = text.contains('طفي') || text.contains('طف') || text.contains('off');
+      final turnOff =
+          text.contains('طفي') || text.contains('طف') || text.contains('off');
       if (text.contains('مطر') || text.contains('rain')) {
         await _executeAuthorizedTool('create_automation', {
           'name_ar': 'إطفاء إنارة الطارمة عند المطر (AURA)',
@@ -372,8 +374,12 @@ class AiClientService {
       });
       return AiResponse(
         reply: isArabic
-            ? (turnOff ? 'تم إطفاء كلوبات الطارمة.' : 'تم تشغيل كلوبات الطارمة.')
-            : (turnOff ? 'Terrace lights turned OFF.' : 'Terrace lights turned ON.'),
+            ? (turnOff
+                ? 'تم إطفاء كلوبات الطارمة.'
+                : 'تم تشغيل كلوبات الطارمة.')
+            : (turnOff
+                ? 'Terrace lights turned OFF.'
+                : 'Terrace lights turned ON.'),
         provider: 'offline_fallback',
         executedTools: const ['control_device'],
       );
@@ -411,7 +417,8 @@ class AiClientService {
     }
 
     if (text.contains('سينما') || text.contains('cinema')) {
-      await _executeAuthorizedTool('activate_scene', {'scene_id': 'scene_cinema'});
+      await _executeAuthorizedTool(
+          'activate_scene', {'scene_id': 'scene_cinema'});
       return AiResponse(
         reply: isArabic ? 'تم تفعيل وضع السينما.' : 'Cinema mode activated.',
         provider: 'offline_fallback',
@@ -432,7 +439,9 @@ class AiClientService {
       );
     }
 
-    if (text.contains('كهرباء') || text.contains('استهلاك') || text.contains('energy')) {
+    if (text.contains('كهرباء') ||
+        text.contains('استهلاك') ||
+        text.contains('energy')) {
       final devices = await deviceRepo.getAll();
       final watts = devices.fold<double>(0, (s, d) => s + d.powerWatts);
       final kwh = await energyRepo.getTotalKwhSince(
@@ -447,7 +456,9 @@ class AiClientService {
       );
     }
 
-    if (text.contains('مشتغل') || text.contains('active') || text.contains('devices')) {
+    if (text.contains('مشتغل') ||
+        text.contains('active') ||
+        text.contains('devices')) {
       final devices = await deviceRepo.getAll();
       final active = devices.where((d) => d.isOn).toList();
       final names = active.map((d) => d.localizedName(isArabic)).join('، ');

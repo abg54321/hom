@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../core/services/backend_api_service.dart';
@@ -45,7 +46,8 @@ class WeatherState {
   final bool isRainDetected;
   final String source; // open_meteo | simulation | unavailable
   final String? cityName;
-  final String gpsStatus; // granted | denied | denied_forever | service_disabled | unknown
+  final String
+      gpsStatus; // granted | denied | denied_forever | service_disabled | unknown
   final bool isStale;
   final String? errorMessage;
   final DateTime? lastUpdatedAt;
@@ -149,16 +151,11 @@ class WeatherEngine {
   void updateForHour(int hour) {
     if (_state.source == 'open_meteo') return;
     final base = _state.isRainDetected ? 20.0 : 28.0;
-    final delta = -5.0 * _cosApprox((hour - 15) / 24.0 * 6.28318);
+    final delta = -5.0 * math.cos((hour - 15) / 24.0 * 2 * math.pi);
     final temp = (base - delta).clamp(14.0, 44.0);
     _state = _state.copyWith(
       outdoorTemp: double.parse(temp.toStringAsFixed(1)),
     );
-  }
-
-  double _cosApprox(double x) {
-    final x2 = x * x;
-    return 1 - x2 / 2 + (x2 * x2) / 24;
   }
 
   /// Checks current GPS permission status without prompting.
@@ -182,8 +179,9 @@ class WeatherEngine {
   }) async {
     double? lat;
     double? lon;
-    String? city =
-        (manualCity != null && manualCity.trim().isNotEmpty) ? manualCity.trim() : null;
+    String? city = (manualCity != null && manualCity.trim().isNotEmpty)
+        ? manualCity.trim()
+        : null;
     String gpsStatus = _state.gpsStatus;
 
     if (city == null) {
@@ -275,6 +273,27 @@ class WeatherEngine {
       } catch (_) {
         // Fall through to direct Open-Meteo if backend is offline
       }
+    }
+
+    if (lat == null && lon == null && city != null) {
+      // Direct Open-Meteo geocoding fallback when backend is unreachable
+      try {
+        final geoUri = Uri.parse(
+          'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeQueryComponent(city)}&count=1&language=en&format=json',
+        );
+        final geoResp =
+            await http.get(geoUri).timeout(const Duration(seconds: 6));
+        if (geoResp.statusCode == 200) {
+          final geoJson = jsonDecode(geoResp.body) as Map<String, dynamic>;
+          final results = geoJson['results'] as List<dynamic>?;
+          if (results != null && results.isNotEmpty) {
+            final first = results.first as Map<String, dynamic>;
+            lat = (first['latitude'] as num?)?.toDouble();
+            lon = (first['longitude'] as num?)?.toDouble();
+            city = (first['name'] as String?) ?? city;
+          }
+        }
+      } catch (_) {}
     }
 
     if (lat != null && lon != null) {

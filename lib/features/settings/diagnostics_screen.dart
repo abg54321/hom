@@ -95,7 +95,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     child: Column(
                       children: [
                         _Row('App Version', _report!.appVersion),
-                        _Row('DB Connected', _report!.dbConnected ? 'YES' : 'NO'),
+                        _Row('DB Connected',
+                            _report!.dbConnected ? 'YES' : 'NO'),
                         _Row('Schema Version', 'v${_report!.schemaVersion}'),
                         _Row('Simulation', _report!.simulationStatus.name),
                         _Row('Active Timers',
@@ -277,7 +278,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                   ],
                   const SizedBox(height: 14),
                   GlassButton(
-                    label: l10n.tr('إعادة تشغيل المحاكاة', 'Restart Simulation'),
+                    label:
+                        l10n.tr('إعادة تشغيل المحاكاة', 'Restart Simulation'),
                     icon: Icons.restart_alt_rounded,
                     onPressed: () {
                       final sim = ref.read(simulationEngineProvider);
@@ -289,8 +291,8 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                   const SizedBox(height: 10),
                   GlassButton(
                     isPrimary: false,
-                    label: l10n.tr('إعادة تعيين البيانات التجريبية',
-                        'Reset Demo Data'),
+                    label: l10n.tr(
+                        'إعادة تعيين البيانات التجريبية', 'Reset Demo Data'),
                     icon: Icons.delete_forever_rounded,
                     onPressed: () async {
                       await ref.read(homeProvider.notifier).resetDemoData();

@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import '../constants/app_constants.dart';
 import 'database_schema.dart';
 import 'seed_data.dart';
@@ -24,6 +26,16 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDatabase() async {
+    if (kIsWeb) {
+      databaseFactory = databaseFactoryFfiWeb;
+      return openDatabase(
+        AppConstants.dbName,
+        version: AppConstants.dbSchemaVersion,
+        onConfigure: _onConfigure,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      );
+    }
     final dbPath = await getDatabasesPath();
     final fullPath = p.join(dbPath, AppConstants.dbName);
     return openDatabase(

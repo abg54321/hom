@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/localization/app_localizations.dart';
 import '../../app/theme/nexus_colors.dart';
 import '../../core/utils/formatters.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/home_provider.dart';
 import '../../shared/widgets/empty_error_loading.dart';
 import '../../shared/widgets/glass_card.dart';
@@ -19,6 +20,7 @@ class RoomDetailScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final isAr = l10n.isArabic;
     final homeAsync = ref.watch(homeProvider);
+    final tempUnit = ref.watch(settingsProvider).temperatureUnit;
 
     return Container(
       decoration: const BoxDecoration(gradient: NexusColors.backgroundGradient),
@@ -60,7 +62,8 @@ class RoomDetailScreen extends ConsumerWidget {
                     children: [
                       _Stat(
                         label: l10n.tr('الحرارة', 'Temp'),
-                        value: NexusFormatters.formatTemp(room.temperature),
+                        value: NexusFormatters.formatTemp(room.temperature,
+                            unit: tempUnit),
                         color: NexusColors.orange,
                       ),
                       _Stat(

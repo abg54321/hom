@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../constants/app_constants.dart';
 
@@ -83,12 +82,15 @@ class BackendApiService {
       try {
         resp = await _sendOnce(method, uri, headers, body);
         break;
-      } on SocketException {
-        if (attempt >= maxAttempts) rethrow;
       } on TimeoutException {
         if (attempt >= maxAttempts) rethrow;
       } on http.ClientException {
         if (attempt >= maxAttempts) rethrow;
+      } on Exception catch (e) {
+        if (!e.runtimeType.toString().contains('SocketException') ||
+            attempt >= maxAttempts) {
+          rethrow;
+        }
       }
       await Future.delayed(Duration(milliseconds: 200 * attempt));
     }
@@ -109,9 +111,19 @@ class BackendApiService {
       }
     }
 
-    final decoded = resp.body.isNotEmpty
-        ? jsonDecode(resp.body) as Map<String, dynamic>
-        : <String, dynamic>{};
+    Map<String, dynamic> decoded = <String, dynamic>{};
+    if (resp.body.isNotEmpty) {
+      try {
+        final raw = jsonDecode(resp.body);
+        if (raw is Map<String, dynamic>) {
+          decoded = raw;
+        }
+      } catch (_) {
+        if (resp.statusCode >= 400) {
+          throw BackendApiException(resp.statusCode, 'HTTP ${resp.statusCode}');
+        }
+      }
+    }
 
     if (resp.statusCode >= 400) {
       throw BackendApiException(
@@ -153,8 +165,7 @@ class BackendApiService {
       _request('POST', '/api/auth/refresh', body: {'refreshToken': token});
 
   Future<void> logout(String? token) async {
-    await _request('POST', '/api/auth/logout',
-        body: {'refreshToken': token});
+    await _request('POST', '/api/auth/logout', body: {'refreshToken': token});
   }
 
   Future<Map<String, dynamic>> getProfile() =>
@@ -287,6 +298,9 @@ class BackendApiService {
   Future<Map<String, dynamic>> getAuraSuggestions() =>
       _request('GET', '/api/aura/suggestions', withAuth: true);
 
+  Future<Map<String, dynamic>> clearAuraHistory() =>
+      _request('DELETE', '/api/aura/history', withAuth: true);
+
   Future<Map<String, dynamic>> respondAuraSuggestion(
           String id, String decision) =>
       _request(
@@ -317,4 +331,29 @@ class BackendApiService {
 
   Future<Map<String, dynamic>> createDevBackup() =>
       _request('POST', '/api/dev/backup', withAuth: true);
+
+  // Direct Arduino hardware bridge endpoints (work without cloud login)
+  Future<Map<String, dynamic>> getArduinoSensors({bool fresh = false}) =>
+      _request('GET', '/api/arduino/sensors${fresh ? '?fresh=1' : ''}');
+
+  Future<Map<String, dynamic>> sendDirectArduinoCommand(
+    String deviceId,
+    String command, {
+    Map<String, dynamic> params = const {},
+  }) =>
+      _request(
+        'POST',
+        '/api/arduino/command',
+        body: {'deviceId': deviceId, 'command': command, 'params': params},
+        withAuth: false,
+      );
+
+  Future<Map<String, dynamic>> setArduinoAll(bool on) =>
+      _request('POST', '/api/arduino/all', body: {'on': on});
+
+  Future<Map<String, dynamic>> setArduinoRelayMode(bool activeLow) => _request(
+        'POST',
+        '/api/arduino/mode',
+        body: {'mode': activeLow ? 'ACTIVE_LOW' : 'ACTIVE_HIGH'},
+      );
 }

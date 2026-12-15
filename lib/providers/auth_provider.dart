@@ -93,13 +93,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String accessToken,
     required String refreshToken,
   }) async {
-    await _secureStorage.write(key: 'nexus_access_token', value: accessToken);
-    await _secureStorage.write(key: 'nexus_refresh_token', value: refreshToken);
-
     try {
-      await _secureStorage.delete(key: 'nexus_access_token');
-      await _secureStorage.delete(key: 'nexus_refresh_token');
+      await _secureStorage.write(key: 'nexus_access_token', value: accessToken);
+      await _secureStorage.write(
+          key: 'nexus_refresh_token', value: refreshToken);
     } catch (_) {}
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('nexus_access_token');
     await prefs.remove('nexus_refresh_token');

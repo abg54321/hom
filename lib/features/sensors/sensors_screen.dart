@@ -88,7 +88,8 @@ class _SensorsScreenState extends ConsumerState<SensorsScreen> {
       decoration: const BoxDecoration(gradient: NexusColors.backgroundGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(l10n.tr('الحساسات والمحاكاة', 'Sensors & Simulation'))),
+        appBar: AppBar(
+            title: Text(l10n.tr('الحساسات والمحاكاة', 'Sensors & Simulation'))),
         body: homeAsync.when(
           loading: () => const NexusLoadingState(),
           error: (e, _) => NexusErrorState(message: e.toString()),
@@ -97,6 +98,65 @@ class _SensorsScreenState extends ConsumerState<SensorsScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // Live Arduino Sensors Hardware Banner
+                GlassCard(
+                  borderColor: home.arduinoConnected
+                      ? NexusColors.emerald.withValues(alpha: 0.5)
+                      : NexusColors.glassBorderSubtle,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.memory_rounded,
+                            color: home.arduinoConnected
+                                ? NexusColors.emerald
+                                : NexusColors.cyan,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              home.arduinoConnected
+                                  ? l10n.tr(
+                                      'حساسات الأردوينو الحية متصلة (${home.arduinoBoard ?? "Arduino"})',
+                                      'Arduino Live Sensors Connected',
+                                    )
+                                  : l10n.tr(
+                                      'منافذ حساسات الأردوينو (غير متصل حالياً)',
+                                      'Arduino Sensor Pins (Offline)',
+                                    ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: l10n.tr('تحديث فوري', 'Refresh Now'),
+                            icon: const Icon(Icons.sync_rounded,
+                                color: NexusColors.cyan),
+                            onPressed: () =>
+                                ref.read(homeProvider.notifier).refresh(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.tr(
+                          'D10: حساس الحرارة والرطوبة (DHT11)  •  A0: جودة الهواء (MQ-135)  •  A1: الطاقة والتيار (ACS712)  •  D2–D9: المصابيح والريليهات',
+                          'D10: Temp & Humidity (DHT11)  •  A0: Air Quality (MQ-135)  •  A1: Power/Current (ACS712)  •  D2–D9: Relays',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: NexusColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
                 // Simulation Engine Controls
                 GlassCard(
                   borderColor: NexusColors.glassBorder,
@@ -167,16 +227,24 @@ class _SensorsScreenState extends ConsumerState<SensorsScreen> {
                           Text(l10n.tr('السرعة:', 'Speed:'),
                               style: const TextStyle(fontSize: 13)),
                           const SizedBox(width: 8),
-                          ...AppConstants.simulationSpeeds.map((sp) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ChoiceChip(
-                                label: Text('x$sp'),
-                                selected: snap.speed == sp,
-                                onSelected: (_) => sim.setSpeed(sp),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children:
+                                    AppConstants.simulationSpeeds.map((sp) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      label: Text('x$sp'),
+                                      selected: snap.speed == sp,
+                                      onSelected: (_) => sim.setSpeed(sp),
+                                    ),
+                                  );
+                                }).toList(),
                               ),
-                            );
-                          }),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -249,7 +317,8 @@ class _SensorsScreenState extends ConsumerState<SensorsScreen> {
                     );
 
                     return GlassChartCard(
-                      title: l10n.tr('القراءات التاريخية', 'Historical Readings'),
+                      title:
+                          l10n.tr('القراءات التاريخية', 'Historical Readings'),
                       subtitle: home.sensors
                               .where((s) => s.id == _selectedSensorId)
                               .firstOrNull
@@ -258,7 +327,8 @@ class _SensorsScreenState extends ConsumerState<SensorsScreen> {
                       chart: spots.isEmpty
                           ? Center(
                               child: Text(
-                                l10n.tr('لا توجد بيانات كافية', 'No readings yet'),
+                                l10n.tr(
+                                    'لا توجد بيانات كافية', 'No readings yet'),
                                 style: const TextStyle(
                                     color: NexusColors.textSecondary),
                               ),

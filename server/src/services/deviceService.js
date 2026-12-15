@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { query } from '../db/database.js';
 import { mqttService } from '../mqtt/mqttService.js';
+import { arduinoCloudService } from './arduinoService.js';
 import {
   applyDeviceCommand,
   computeElectricalMetrics,
@@ -166,6 +167,17 @@ export async function updateDevice(userId, deviceId, body) {
   const nextNameAr = body.name_ar ? String(body.name_ar).trim() : cur.name_ar;
   const nextNameEn = body.name_en ? String(body.name_en).trim() : cur.name_en;
   const nextRoomId = body.room_id !== undefined ? body.room_id : cur.room_id;
+  if (nextRoomId && nextRoomId !== cur.room_id) {
+    const roomCheck = await query(
+      `SELECT id FROM rooms WHERE id = $1 AND home_id = $2`,
+      [nextRoomId, cur.home_id]
+    );
+    if (roomCheck.rows.length === 0) {
+      const err = new Error('Room not found in user home');
+      err.statusCode = 404;
+      throw err;
+    }
+  }
   const nextState = body.state_json !== undefined ? body.state_json : cur.state_json;
   const now = new Date().toISOString();
 
@@ -326,9 +338,9 @@ export async function sendDeviceCommand(userId, deviceId, command, params = {}) 
     throw err;
   }
   if (
-    !dev.is_online &&
-    command !== 'simulate_reconnect' &&
-    dev.source_mode !== 'offline'
+    dev.source_mode === 'offline' ||
+    (!dev.is_online &&
+      !(dev.source_mode === 'simulated' && command === 'simulate_reconnect'))
   ) {
     const err = new Error('Device is currently offline');
     err.statusCode = 409;
@@ -345,6 +357,47 @@ export async function sendDeviceCommand(userId, deviceId, command, params = {}) 
   }
 
   const now = new Date().toISOString();
+  const cmdTopic = mqttService.constructor.topics.command(
+    dev.home_id,
+    dev.room_id,
+    dev.id
+  );
+  const stateTopic = mqttService.constructor.topics.state(
+    dev.home_id,
+    dev.room_id,
+    dev.id
+  );
+
+  // For REAL hardware devices, dispatch the command over MQTT and wait for an
+  // authenticated hardware state acknowledgment rather than falsely mutating state.
+  if (dev.source_mode === 'real') {
+    const pubRes = await mqttService.publish(
+      cmdTopic,
+      { command, params, ts: now },
+      { qos: 1 }
+    );
+    const deliveryStatus = pubRes.brokerConnected
+      ? 'dispatched_awaiting_ack'
+      : 'queued_broker_offline';
+    const eventDesc = `Dispatched ${command} to real device ${dev.name_en} (${deliveryStatus})`;
+
+    await query(
+      `INSERT INTO activity_logs (user_id, home_id, device_id, event_type, source, description)
+       VALUES ($1, $2, $3, 'device_command', 'user', $4)`,
+      [userId, dev.home_id, deviceId, eventDesc]
+    );
+
+    const all = await listUserDevices(userId);
+    const currentDevice = all.find((d) => d.id === deviceId);
+    const metrics = computeElectricalMetrics(dev, dev.state_json, dev.is_on);
+    return {
+      device: currentDevice,
+      metrics,
+      hardwareAcknowledged: false,
+      deliveryStatus,
+    };
+  }
+
   await query(
     `UPDATE devices
      SET is_on = $1, is_online = $2, state_json = $3::jsonb,
@@ -356,17 +409,14 @@ export async function sendDeviceCommand(userId, deviceId, command, params = {}) 
 
   const metrics = computeElectricalMetrics(dev, next.state, next.isOn);
 
-  // Publish command & state to MQTT
-  const cmdTopic = mqttService.constructor.topics.command(
-    dev.home_id,
-    dev.room_id,
-    dev.id
-  );
-  const stateTopic = mqttService.constructor.topics.state(
-    dev.home_id,
-    dev.room_id,
-    dev.id
-  );
+  // Mirror command to Arduino cloud relay state for hardware sync
+  if (command === 'turn_on' || command === 'turn_off') {
+    try {
+      arduinoCloudService.setDeviceState(dev.id, command === 'turn_on');
+    } catch {}
+  }
+
+  // Publish command & state to MQTT for simulated devices
   await mqttService.publish(cmdTopic, { command, params, ts: now }, { qos: 1 });
   await mqttService.publish(
     stateTopic,

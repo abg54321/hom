@@ -57,7 +57,9 @@ class GlassDeviceCard extends StatelessWidget {
       case DeviceType.motionSensor:
         return device.motionDetected ? NexusColors.amber : NexusColors.emerald;
       case DeviceType.doorSensor:
-        return device.doorState == 'OPEN' ? NexusColors.amber : NexusColors.emerald;
+        return device.doorState == 'OPEN'
+            ? NexusColors.amber
+            : NexusColors.emerald;
     }
   }
 
@@ -102,14 +104,14 @@ class GlassDeviceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = _accentForDevice();
-    final isActive = device.type == DeviceType.lock
-        ? device.isLocked
-        : device.isOn;
+    final isActive =
+        device.type == DeviceType.lock ? device.isLocked : device.isOn;
 
     return GlassCard(
       onTap: onTap,
-      borderColor:
-          isActive ? accent.withValues(alpha: 0.45) : NexusColors.glassBorderSubtle,
+      borderColor: isActive
+          ? accent.withValues(alpha: 0.45)
+          : NexusColors.glassBorderSubtle,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,10 +126,13 @@ class GlassDeviceCard extends StatelessWidget {
                   color: accent.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(_iconForDevice(device.type), color: accent, size: 22),
+                child:
+                    Icon(_iconForDevice(device.type), color: accent, size: 22),
               ),
               Switch(
-                value: device.type == DeviceType.lock ? device.isLocked : device.isOn,
+                value: device.type == DeviceType.lock
+                    ? device.isLocked
+                    : device.isOn,
                 onChanged: (_) => onToggle(),
               ),
             ],
@@ -147,8 +152,7 @@ class GlassDeviceCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: device.sourceMode == 'real'
                       ? NexusColors.emerald.withValues(alpha: 0.18)

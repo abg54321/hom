@@ -22,6 +22,18 @@ class NexusFormatters {
 
   static String formatKwh(double kwh) => '${kwh.toStringAsFixed(2)} kWh';
 
+  static String formatCurrency(
+    double amount, {
+    String currency = 'USD',
+    bool isArabic = true,
+  }) {
+    if (currency.toUpperCase() == 'IQD') {
+      final formatted = amount.toStringAsFixed(0);
+      return isArabic ? '$formatted د.ع' : '$formatted IQD';
+    }
+    return '\$${amount.toStringAsFixed(2)}';
+  }
+
   static String formatTime(DateTime dt, {bool isArabic = true}) {
     return DateFormat('HH:mm', isArabic ? 'ar' : 'en').format(dt);
   }

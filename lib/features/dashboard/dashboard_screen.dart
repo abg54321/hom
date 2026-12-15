@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/localization/app_localizations.dart';
 import '../../app/theme/nexus_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/sensor_model.dart';
 import '../../providers/app_providers.dart';
@@ -28,6 +29,75 @@ class DashboardScreen extends ConsumerWidget {
     required this.onOpenRooms,
     required this.onOpenAutomation,
   });
+
+  Future<void> _showArduinoIpDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+    String currentUrl,
+  ) async {
+    final ctrl = TextEditingController(text: currentUrl);
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: NexusColors.bgNavy,
+          title: Text(l10n.tr('ربط الأردوينو المباشر', 'Direct Arduino Link')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.tr(
+                  'أدخل رابط الأردوينو أو الجسر على نفس شبكة الـ Wi-Fi:',
+                  'Enter your Arduino or Bridge URL on the same Wi-Fi:',
+                ),
+                style: const TextStyle(
+                    fontSize: 12.5, color: NexusColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  hintText: 'http://192.168.0.233:3001',
+                  labelText: l10n.tr('رابط الأردوينو', 'Arduino URL'),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(l10n.tr('إلغاء', 'Cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final trimmed = ctrl.text.trim();
+                final err = AppConstants.validateBackendUrl(trimmed);
+                if (err != null) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx)
+                        .showSnackBar(SnackBar(content: Text(err)));
+                  }
+                  return;
+                }
+                final cur = ref.read(settingsProvider);
+                await ref
+                    .read(settingsProvider.notifier)
+                    .update(cur.copyWith(backendUrl: trimmed));
+                await ref.read(homeProvider.notifier).refresh();
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: Text(l10n.tr('حفظ والاتصال', 'Save & Connect')),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      ctrl.dispose();
+    }
+  }
 
   IconData _weatherIcon(WeatherCondition c) {
     switch (c) {
@@ -71,8 +141,7 @@ class DashboardScreen extends ConsumerWidget {
 
         return RefreshIndicator(
           color: NexusColors.cyan,
-          onRefresh: () =>
-              ref.read(homeProvider.notifier).refreshLiveWeather(),
+          onRefresh: () => ref.read(homeProvider.notifier).refreshLiveWeather(),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
             children: [
@@ -136,7 +205,112 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // Live Arduino Hardware Connection & Quick Relay Bar
+              GlassCard(
+                onTap: () => _showArduinoIpDialog(
+                    context, ref, l10n, settings.backendUrl),
+                borderColor: home.arduinoConnected
+                    ? NexusColors.emerald.withValues(alpha: 0.55)
+                    : NexusColors.cyan.withValues(alpha: 0.3),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: (home.arduinoConnected
+                                    ? NexusColors.emerald
+                                    : NexusColors.cyan)
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.memory_rounded,
+                            color: home.arduinoConnected
+                                ? NexusColors.emerald
+                                : NexusColors.cyan,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                home.arduinoConnected
+                                    ? l10n.tr(
+                                        'متصل بـ ${home.arduinoBoard ?? "Arduino"}',
+                                        'Connected: ${home.arduinoBoard ?? "Arduino"}',
+                                      )
+                                    : l10n.tr(
+                                        'ربط الأردوينو المباشر (اضغط لضبط IP)',
+                                        'Direct Arduino Link (Tap to set IP)',
+                                      ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                settings.backendUrl.isEmpty
+                                    ? 'http://192.168.0.233:3001'
+                                    : settings.backendUrl,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: NexusColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        StatusIndicator(
+                          label: home.arduinoConnected
+                              ? l10n.tr('حيّ LIVE', 'LIVE')
+                              : l10n.tr('محاكاة', 'SIM'),
+                          isActive: home.arduinoConnected,
+                          activeColor: NexusColors.emerald,
+                          inactiveColor: NexusColors.amber,
+                        ),
+                      ],
+                    ),
+                    if (home.arduinoConnected) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => ref
+                                  .read(homeProvider.notifier)
+                                  .setAllArduinoRelays(true),
+                              icon: const Icon(Icons.power_rounded, size: 16),
+                              label: Text(l10n.tr('تشغيل الكل', 'All ON')),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => ref
+                                  .read(homeProvider.notifier)
+                                  .setAllArduinoRelays(false),
+                              icon: const Icon(Icons.power_off_rounded,
+                                  size: 16),
+                              label: Text(l10n.tr('إطفاء الكل', 'All OFF')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
 
               // Home Status & Weather Hero Card
               GlassCard(
@@ -246,14 +420,115 @@ class DashboardScreen extends ConsumerWidget {
                         _MiniMetric(
                           icon: Icons.bolt_rounded,
                           label: l10n.tr('الطاقة', 'Power'),
-                          value: NexusFormatters.formatWatts(
-                              home.totalPowerWatts),
+                          value:
+                              NexusFormatters.formatWatts(home.totalPowerWatts),
                           color: NexusColors.amber,
                         ),
                       ],
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 14),
+
+              // Live Humidity, Air Quality, Energy & Temperature Sensor Cards
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    l10n.tr(
+                      'حساسات الرطوبة والهواء والطاقة',
+                      'Humidity, Air Quality & Energy',
+                    ),
+                    style: const TextStyle(
+                        fontSize: 15.5, fontWeight: FontWeight.w800),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SensorsScreen()),
+                    ),
+                    child: Text(l10n.tr('التفاصيل', 'Details')),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.32,
+                children: [
+                  _LiveSensorGaugeCard(
+                    icon: Icons.water_drop_rounded,
+                    title: l10n.tr('الرطوبة', 'Humidity'),
+                    value: NexusFormatters.formatHumidity(humSen?.value ?? 46),
+                    subtitle: (humSen?.value ?? 46) > 65
+                        ? l10n.tr('رطوبة مرتفعة • D10', 'High • Pin D10')
+                        : (humSen?.value ?? 46) < 30
+                            ? l10n.tr('هواء جاف • D10', 'Dry • Pin D10')
+                            : l10n.tr('مستوى مثالي • D10', 'Optimal • Pin D10'),
+                    progress: ((humSen?.value ?? 46) / 100).clamp(0.0, 1.0),
+                    color: NexusColors.cyan,
+                    isLive: home.arduinoConnected && home.arduinoDhtConnected,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SensorsScreen()),
+                    ),
+                  ),
+                  _LiveSensorGaugeCard(
+                    icon: Icons.air_rounded,
+                    title: l10n.tr('جودة الهواء', 'Air Quality'),
+                    value: '${(aqiSen?.value ?? 35).toInt()} AQI',
+                    subtitle: (aqiSen?.value ?? 35) <= 50
+                        ? l10n.tr('هواء نقي جداً • A0', 'Excellent • Pin A0')
+                        : (aqiSen?.value ?? 35) <= 100
+                            ? l10n.tr('جودة متوسطة • A0', 'Moderate • Pin A0')
+                            : l10n.tr('تنبيه تلوث! • A0', 'Poor Air! • Pin A0'),
+                    progress: ((aqiSen?.value ?? 35) / 200).clamp(0.0, 1.0),
+                    color: (aqiSen?.value ?? 35) <= 50
+                        ? NexusColors.emerald
+                        : ((aqiSen?.value ?? 35) <= 100
+                            ? NexusColors.amber
+                            : NexusColors.rose),
+                    isLive: home.arduinoConnected,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SensorsScreen()),
+                    ),
+                  ),
+                  _LiveSensorGaugeCard(
+                    icon: Icons.bolt_rounded,
+                    title: l10n.tr('الطاقة اللحظية', 'Live Energy'),
+                    value: NexusFormatters.formatWatts(home.totalPowerWatts),
+                    subtitle: home.arduinoVoltage != null
+                        ? '${home.arduinoVoltage!.toStringAsFixed(0)}V • ${(home.arduinoCurrent ?? 0).toStringAsFixed(2)}A • A1'
+                        : '${home.dailyKwh.toStringAsFixed(1)} kWh • Pin A1',
+                    progress: (home.totalPowerWatts / 3000).clamp(0.0, 1.0),
+                    color: NexusColors.amber,
+                    isLive: home.arduinoConnected,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EnergyScreen()),
+                    ),
+                  ),
+                  _LiveSensorGaugeCard(
+                    icon: Icons.thermostat_rounded,
+                    title: l10n.tr('درجة الحرارة', 'Temperature'),
+                    value: NexusFormatters.formatTemp(
+                      tempSen?.value ?? 24.5,
+                      unit: tempUnit,
+                    ),
+                    subtitle: home.arduinoDhtConnected
+                        ? l10n.tr('حساس DHT11 حيّ • D10', 'DHT11 Live • D10')
+                        : l10n.tr('قراءة الغرفة • D10', 'Room Temp • Pin D10'),
+                    progress: (((tempSen?.value ?? 24.5) - 10) / 35)
+                        .clamp(0.0, 1.0),
+                    color: NexusColors.orange,
+                    isLive: home.arduinoConnected && home.arduinoDhtConnected,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SensorsScreen()),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
 
@@ -356,7 +631,8 @@ class DashboardScreen extends ConsumerWidget {
                       icon: Icons.sensors_rounded,
                       label: l10n.tr('الحساسات', 'Sensors'),
                       onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SensorsScreen()),
+                        MaterialPageRoute(
+                            builder: (_) => const SensorsScreen()),
                       ),
                     ),
                     _QuickModuleChip(
@@ -536,7 +812,8 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
               GlassCard(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
                 child: Column(
                   children: home.activities.take(4).map((act) {
                     return ListTile(
@@ -603,6 +880,104 @@ class _MiniMetric extends StatelessWidget {
   }
 }
 
+class _LiveSensorGaugeCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final String subtitle;
+  final double progress;
+  final Color color;
+  final bool isLive;
+  final VoidCallback onTap;
+
+  const _LiveSensorGaugeCard({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.subtitle,
+    required this.progress,
+    required this.color,
+    required this.isLive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(13),
+      borderColor: isLive
+          ? color.withValues(alpha: 0.45)
+          : NexusColors.glassBorderSubtle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 19),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: NexusColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (isLive)
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: NexusColors.emerald,
+                  ),
+                ),
+            ],
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 5,
+                  backgroundColor: Colors.white12,
+                  valueColor: AlwaysStoppedAnimation<Color>(color),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: NexusColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _QuickModuleChip extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -629,7 +1004,8 @@ class _QuickModuleChip extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              style:
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
             ),
           ],
         ),

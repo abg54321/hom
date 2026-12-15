@@ -64,9 +64,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
 
-    final next = settings.onboardingDone
-        ? const MainShell()
-        : const OnboardingScreen();
+    final next =
+        settings.onboardingDone ? const MainShell() : const OnboardingScreen();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => next),
     );
@@ -83,7 +82,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: NexusColors.backgroundGradient),
+        decoration:
+            const BoxDecoration(gradient: NexusColors.backgroundGradient),
         child: Center(
           child: FadeTransition(
             opacity: _fadeAnim,

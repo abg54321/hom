@@ -68,7 +68,8 @@ class GlassSensorCard extends StatelessWidget {
                   color: color.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(_iconForSensor(sensor.type), color: color, size: 20),
+                child:
+                    Icon(_iconForSensor(sensor.type), color: color, size: 20),
               ),
               const Spacer(),
               Container(

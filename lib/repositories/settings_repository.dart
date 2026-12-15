@@ -33,11 +33,9 @@ class SettingsRepository {
       temperatureUnit: map['temperature_unit'] ?? 'C',
       currency: map['currency'] ?? 'USD',
       backendUrl: effectiveBackendUrl,
-      electricityTariff:
-          double.tryParse(map['electricity_tariff'] ?? '') ??
-              AppConstants.defaultElectricityTariff,
-      notificationsEnabled:
-          (map['notifications_enabled'] ?? 'true') == 'true',
+      electricityTariff: double.tryParse(map['electricity_tariff'] ?? '') ??
+          AppConstants.defaultElectricityTariff,
+      notificationsEnabled: (map['notifications_enabled'] ?? 'true') == 'true',
       voiceAutoSpeak: (map['voice_auto_speak'] ?? 'true') == 'true',
     );
   }

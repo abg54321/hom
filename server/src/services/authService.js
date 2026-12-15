@@ -61,8 +61,11 @@ export async function registerUser({ name, email, password, city, developerKey }
 
   const userId = `usr_${crypto.randomUUID()}`;
   const passwordHash = await bcrypt.hash(String(password), 10);
+  const expectedDevKey = env.isProduction
+    ? process.env.DEVELOPER_KEY
+    : process.env.DEVELOPER_KEY || 'SAADI_DEV_2026';
   const role =
-    developerKey && developerKey === (process.env.DEVELOPER_KEY || 'SAADI_DEV_2026')
+    developerKey && expectedDevKey && developerKey === expectedDevKey
       ? 'developer'
       : 'user';
 

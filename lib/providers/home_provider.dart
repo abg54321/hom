@@ -31,6 +31,13 @@ class HomeState {
   final int realConnectedDevices;
   final int offlineDevices;
   final DateTime? lastSyncedAt;
+  final bool arduinoConnected;
+  final String? arduinoBoard;
+  final bool arduinoDhtConnected;
+  final double? arduinoVoltage;
+  final double? arduinoCurrent;
+  final double? arduinoPowerWatts;
+  final bool arduinoActiveLow;
 
   const HomeState({
     required this.rooms,
@@ -49,10 +56,19 @@ class HomeState {
     this.realConnectedDevices = 0,
     this.offlineDevices = 0,
     this.lastSyncedAt,
+    this.arduinoConnected = false,
+    this.arduinoBoard,
+    this.arduinoDhtConnected = false,
+    this.arduinoVoltage,
+    this.arduinoCurrent,
+    this.arduinoPowerWatts,
+    this.arduinoActiveLow = false,
   });
 
   double get totalPowerWatts =>
-      devices.fold<double>(0, (sum, d) => sum + d.powerWatts);
+      arduinoConnected && arduinoPowerWatts != null
+          ? arduinoPowerWatts!
+          : devices.fold<double>(0, (sum, d) => sum + d.powerWatts);
 
   int get activeDeviceCount => devices.where((d) => d.isOn).length;
 
@@ -64,8 +80,8 @@ class HomeState {
 
   bool get isHomeSecure {
     final locks = devices.where((d) => d.type == DeviceType.lock);
-    final motionAlert = devices.any(
-        (d) => d.type == DeviceType.camera && d.motionDetected);
+    final motionAlert =
+        devices.any((d) => d.type == DeviceType.camera && d.motionDetected);
     return locks.every((l) => l.isLocked) && !motionAlert;
   }
 
@@ -97,8 +113,10 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
     final automations = await ref.read(automationRepoProvider).getAll();
     final scenes = await ref.read(sceneRepoProvider).getAll();
     final schedules = await ref.read(scheduleRepoProvider).getAll();
-    final activities = await ref.read(activityRepoProvider).getRecent(limit: 40);
-    final energyRecords = await ref.read(energyRepoProvider).getRecent(limit: 36);
+    final activities =
+        await ref.read(activityRepoProvider).getRecent(limit: 40);
+    final energyRecords =
+        await ref.read(energyRepoProvider).getRecent(limit: 36);
     final notifications = await ref.read(notificationRepoProvider).getAll();
     final dailyKwh = await ref.read(energyRepoProvider).getTotalKwhSince(
           DateTime.now().subtract(const Duration(days: 1)),
@@ -111,25 +129,102 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
     double monthlyKwh = dailyKwh * 30;
     double resolvedDailyKwh = dailyKwh;
     DateTime? syncedAt;
+    bool arduinoConnected = false;
+    String? arduinoBoard;
+    bool arduinoDhtConnected = false;
+    double? arduinoVoltage;
+    double? arduinoCurrent;
+    double? arduinoPowerWatts;
+    bool arduinoActiveLow = false;
+    List<SensorModel> resolvedSensors = sensors;
 
     final auth = ref.read(authProvider);
     final api = ref.read(backendApiProvider);
+
+    // Poll live Arduino sensors directly (works with or without cloud login)
+    try {
+      final ard = await api.getArduinoSensors();
+      backendConnected = true;
+      arduinoConnected = ard['connected'] == true;
+      arduinoBoard = ard['board'] as String? ?? 'Arduino Uno R3';
+      arduinoDhtConnected = ard['dhtConnected'] == true;
+      arduinoActiveLow = ard['activeLow'] == true;
+      arduinoVoltage = (ard['voltage'] as num?)?.toDouble();
+      arduinoCurrent = (ard['current'] as num?)?.toDouble();
+      arduinoPowerWatts = (ard['powerWatts'] as num?)?.toDouble();
+      syncedAt = DateTime.now();
+
+      if (arduinoConnected) {
+        final nowTs = DateTime.now();
+        final sensorRepo = ref.read(sensorRepoProvider);
+        final ardTemp = (ard['temp'] as num?)?.toDouble();
+        final ardHum = (ard['humidity'] as num?)?.toDouble();
+        final ardAqi = (ard['aqi'] as num?)?.toDouble();
+
+        final updatedList = <SensorModel>[];
+        for (final s in sensors) {
+          double? nextVal;
+          String nextStatus = 'normal';
+          if (s.type == SensorType.temperature && ardTemp != null) {
+            nextVal = ardTemp;
+            nextStatus = ardTemp > 32 ? 'warning' : 'normal';
+          } else if (s.type == SensorType.humidity && ardHum != null) {
+            nextVal = ardHum;
+            nextStatus = (ardHum > 70 || ardHum < 25) ? 'warning' : 'normal';
+          } else if (s.type == SensorType.aqi && ardAqi != null) {
+            nextVal = ardAqi;
+            nextStatus =
+                ardAqi > 150 ? 'alert' : (ardAqi > 80 ? 'warning' : 'normal');
+          } else if (s.type == SensorType.energy && arduinoPowerWatts != null) {
+            nextVal = arduinoPowerWatts;
+            nextStatus = arduinoPowerWatts > 2200 ? 'warning' : 'normal';
+          }
+
+          if (nextVal != null) {
+            final updatedSensor = s.copyWith(
+              value: nextVal,
+              status: nextStatus,
+              updatedAt: nowTs,
+            );
+            await sensorRepo.upsert(updatedSensor);
+            await sensorRepo.recordReading(
+              SensorReading(
+                sensorId: s.id,
+                value: nextVal,
+                recordedAt: nowTs,
+              ),
+            );
+            updatedList.add(updatedSensor);
+          } else {
+            updatedList.add(s);
+          }
+        }
+        resolvedSensors = updatedList;
+        if (arduinoPowerWatts != null) {
+          resolvedDailyKwh =
+              double.parse(((arduinoPowerWatts / 1000) * 6).toStringAsFixed(2));
+          monthlyKwh = resolvedDailyKwh * 30;
+        }
+        realConnected = (ard['devices'] as List?)?.length ?? 8;
+      }
+    } catch (_) {}
+
     if (auth.isAuthenticated) {
       try {
         final summary = await api.getDashboardSummary();
         backendConnected = true;
         final devStats = summary['devices'] as Map<String, dynamic>? ?? {};
         final energyStats = summary['energy'] as Map<String, dynamic>? ?? {};
-        realConnected = (devStats['realConnected'] as num?)?.toInt() ?? 0;
+        realConnected = (devStats['realConnected'] as num?)?.toInt() ?? realConnected;
         offlineCount = (devStats['offline'] as num?)?.toInt() ?? 0;
         resolvedDailyKwh =
-            (energyStats['dailyKwh'] as num?)?.toDouble() ?? dailyKwh;
+            (energyStats['dailyKwh'] as num?)?.toDouble() ?? resolvedDailyKwh;
         monthlyKwh =
             (energyStats['monthlyKwh'] as num?)?.toDouble() ?? monthlyKwh;
         syncedAt = DateTime.tryParse(summary['updatedAt'] as String? ?? '') ??
             DateTime.now();
       } catch (_) {}
-    } else {
+    } else if (!backendConnected) {
       try {
         await api.getHealth();
         backendConnected = true;
@@ -140,7 +235,7 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
     return HomeState(
       rooms: rooms,
       devices: devices,
-      sensors: sensors,
+      sensors: resolvedSensors,
       automations: automations,
       scenes: scenes,
       schedules: schedules,
@@ -154,6 +249,13 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
       realConnectedDevices: realConnected,
       offlineDevices: offlineCount,
       lastSyncedAt: syncedAt,
+      arduinoConnected: arduinoConnected,
+      arduinoBoard: arduinoBoard,
+      arduinoDhtConnected: arduinoDhtConnected,
+      arduinoVoltage: arduinoVoltage,
+      arduinoCurrent: arduinoCurrent,
+      arduinoPowerWatts: arduinoPowerWatts,
+      arduinoActiveLow: arduinoActiveLow,
     );
   }
 
@@ -172,6 +274,9 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
   }
 
   Future<void> toggleDevice(DeviceModel device) async {
+    if (device.sourceMode == 'offline') {
+      return;
+    }
     final nextState = Map<String, dynamic>.from(device.state);
     bool nextOn = !device.isOn;
     if (device.type == DeviceType.lock) {
@@ -182,12 +287,39 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
 
     if (ref.read(authProvider).isAuthenticated) {
       try {
-        await ref.read(backendApiProvider).sendDeviceCommand(
+        final res = await ref.read(backendApiProvider).sendDeviceCommand(
               device.id,
               nextOn ? 'turn_on' : 'turn_off',
             );
+        // Never optimistically flip a REAL hardware device before hardware confirms execution
+        if (device.sourceMode == 'real' &&
+            res['hardwareAcknowledged'] == false) {
+          await refresh();
+          return;
+        }
       } catch (_) {
-        // Local-only device IDs fallback gracefully; backend errors do not silently fake real state
+        if (device.sourceMode == 'real') {
+          // Do not falsely toggle real hardware locally when backend/hardware rejects or is unreachable
+          return;
+        }
+      }
+    } else {
+      // Allow direct local Arduino Wi-Fi/USB bridge control without cloud login
+      try {
+        final res =
+            await ref.read(backendApiProvider).sendDirectArduinoCommand(
+                  device.id,
+                  nextOn ? 'turn_on' : 'turn_off',
+                );
+        if (device.sourceMode == 'real' &&
+            res['hardwareAcknowledged'] == false) {
+          await refresh();
+          return;
+        }
+      } catch (_) {
+        if (device.sourceMode == 'real') {
+          return;
+        }
       }
     }
     final updated = device.copyWith(
@@ -203,10 +335,8 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
           ActivityLogModel(
             eventType: 'device',
             source: 'user',
-            descriptionAr:
-                '${nextOn ? "تشغيل" : "إطفاء"} ${device.nameAr}',
-            descriptionEn:
-                'Turned ${nextOn ? "ON" : "OFF"} ${device.nameEn}',
+            descriptionAr: '${nextOn ? "تشغيل" : "إطفاء"} ${device.nameAr}',
+            descriptionEn: 'Turned ${nextOn ? "ON" : "OFF"} ${device.nameEn}',
             deviceId: device.id,
             roomId: device.roomId,
             createdAt: DateTime.now(),
@@ -215,23 +345,26 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
     await refresh();
   }
 
-  Future<void> updateDevice(DeviceModel updated) async {
+  Future<void> updateDevice(DeviceModel updated,
+      {bool logActivity = true}) async {
     final withPower = updated.copyWith(
       powerWatts: SimulationEngine.computeDeviceWatts(updated),
       updatedAt: DateTime.now(),
     );
     await ref.read(deviceRepoProvider).upsert(withPower);
-    await ref.read(activityRepoProvider).add(
-          ActivityLogModel(
-            eventType: 'device',
-            source: 'user',
-            descriptionAr: 'تحديث إعدادات ${updated.nameAr}',
-            descriptionEn: 'Updated ${updated.nameEn}',
-            deviceId: updated.id,
-            roomId: updated.roomId,
-            createdAt: DateTime.now(),
-          ),
-        );
+    if (logActivity) {
+      await ref.read(activityRepoProvider).add(
+            ActivityLogModel(
+              eventType: 'device',
+              source: 'user',
+              descriptionAr: 'تحديث إعدادات ${updated.nameAr}',
+              descriptionEn: 'Updated ${updated.nameEn}',
+              deviceId: updated.id,
+              roomId: updated.roomId,
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
     await refresh();
   }
 
@@ -295,6 +428,33 @@ class HomeNotifier extends AsyncNotifier<HomeState> {
               settings.weatherProvider == 'manual' ? settings.manualCity : null,
         );
     await ref.read(simulationEngineProvider).tick();
+    await refresh();
+  }
+
+  Future<void> setAllArduinoRelays(bool on) async {
+    try {
+      await ref.read(backendApiProvider).setArduinoAll(on);
+    } catch (_) {}
+    final devices = await ref.read(deviceRepoProvider).getAll();
+    for (final dev in devices) {
+      if (dev.type == DeviceType.light ||
+          dev.type == DeviceType.plug ||
+          dev.type == DeviceType.ac) {
+        final updated = dev.copyWith(isOn: on, updatedAt: DateTime.now());
+        await ref.read(deviceRepoProvider).upsert(
+              updated.copyWith(
+                powerWatts: SimulationEngine.computeDeviceWatts(updated),
+              ),
+            );
+      }
+    }
+    await refresh();
+  }
+
+  Future<void> setArduinoRelayMode(bool activeLow) async {
+    try {
+      await ref.read(backendApiProvider).setArduinoRelayMode(activeLow);
+    } catch (_) {}
     await refresh();
   }
 

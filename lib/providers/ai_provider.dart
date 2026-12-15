@@ -35,17 +35,21 @@ class AiChatState {
     Map<String, dynamic>? latestActionCard,
     List<Map<String, dynamic>>? suggestions,
     bool clearPending = false,
+    bool clearCards = false,
   }) {
     return AiChatState(
       messages: messages ?? this.messages,
       isLoading: isLoading ?? this.isLoading,
       isSpeaking: isSpeaking ?? this.isSpeaking,
       error: error,
-      pendingConfirmation:
-          clearPending ? null : (pendingConfirmation ?? this.pendingConfirmation),
-      latestAnalyticsCard: latestAnalyticsCard ?? this.latestAnalyticsCard,
-      latestActionCard: latestActionCard ?? this.latestActionCard,
-      suggestions: suggestions ?? this.suggestions,
+      pendingConfirmation: clearPending
+          ? null
+          : (pendingConfirmation ?? this.pendingConfirmation),
+      latestAnalyticsCard:
+          clearCards ? null : (latestAnalyticsCard ?? this.latestAnalyticsCard),
+      latestActionCard:
+          clearCards ? null : (latestActionCard ?? this.latestActionCard),
+      suggestions: clearCards ? const [] : (suggestions ?? this.suggestions),
     );
   }
 }
@@ -94,8 +98,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
               await ref.read(backendApiProvider).sendAuraMessage(text.trim());
           replyText = res['reply'] as String? ?? '';
           providerUsed = res['provider'] as String? ?? 'iraqi_nlu';
-          toolName =
-              (res['structuredIntent'] as Map?)?['intent'] as String?;
+          toolName = (res['structuredIntent'] as Map?)?['intent'] as String?;
           if (res['requiresConfirmation'] == true) {
             pending = res['pendingAction'] as Map<String, dynamic>?;
           }
@@ -109,10 +112,11 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       }
 
       if (replyText.isEmpty) {
-        final history = state.messages
-            .take(10)
-            .map((m) => {'role': m.role, 'content': m.content})
-            .toList();
+        final recent = state.messages.length > 10
+            ? state.messages.sublist(state.messages.length - 10)
+            : state.messages;
+        final history =
+            recent.map((m) => {'role': m.role, 'content': m.content}).toList();
         final resp = await ref.read(aiClientProvider).sendMessage(
               backendUrl: settings.backendUrl,
               message: text.trim(),
@@ -180,23 +184,34 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
   Future<void> confirmPending() async {
     final pending = state.pendingConfirmation;
     if (pending == null) return;
-    if (ref.read(authProvider).isAuthenticated && pending['intent'] != null) {
-      final res = await ref.read(backendApiProvider).confirmAuraAction(pending);
-      final msg = AiMessageModel(
-        role: 'assistant',
-        content: res['reply'] as String? ?? 'Confirmed.',
-        provider: 'aura_backend',
-        createdAt: DateTime.now(),
-      );
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      if (ref.read(authProvider).isAuthenticated && pending['intent'] != null) {
+        final res =
+            await ref.read(backendApiProvider).confirmAuraAction(pending);
+        final msg = AiMessageModel(
+          role: 'assistant',
+          content: res['reply'] as String? ?? 'Confirmed.',
+          provider: 'aura_backend',
+          createdAt: DateTime.now(),
+        );
+        await ref.read(aiRepoProvider).addMessage(msg);
+        state = state.copyWith(
+          messages: [...state.messages, msg],
+          isLoading: false,
+          clearPending: true,
+        );
+      } else {
+        await ref.read(aiClientProvider).confirmAndExecutePending(pending);
+        state = state.copyWith(isLoading: false, clearPending: true);
+      }
+      await ref.read(homeProvider.notifier).refresh();
+    } catch (e) {
       state = state.copyWith(
-        messages: [...state.messages, msg],
-        clearPending: true,
+        isLoading: false,
+        error: e.toString(),
       );
-    } else {
-      await ref.read(aiClientProvider).confirmAndExecutePending(pending);
-      state = state.copyWith(clearPending: true);
     }
-    await ref.read(homeProvider.notifier).refresh();
   }
 
   void cancelPending() {
@@ -205,14 +220,21 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
   Future<void> clearHistory() async {
     await ref.read(aiRepoProvider).clearHistory();
+    if (ref.read(authProvider).isAuthenticated) {
+      try {
+        await ref.read(backendApiProvider).clearAuraHistory();
+      } catch (_) {}
+    }
     state = state.copyWith(
       messages: [],
-      latestAnalyticsCard: null,
-      latestActionCard: null,
+      clearPending: true,
+      clearCards: true,
+      error: null,
     );
   }
 }
 
-final aiChatProvider = StateNotifierProvider<AiChatNotifier, AiChatState>((ref) {
+final aiChatProvider =
+    StateNotifierProvider<AiChatNotifier, AiChatState>((ref) {
   return AiChatNotifier(ref);
 });

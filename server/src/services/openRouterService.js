@@ -31,6 +31,7 @@ Home context: ${JSON.stringify(context)}`;
       tools: openRouterTools,
       tool_choice: 'auto',
     }),
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!response.ok) {

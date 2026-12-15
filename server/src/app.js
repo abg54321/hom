@@ -8,6 +8,7 @@ import { apiLimiter } from './middleware/rateLimiter.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { enforceHttpsInProduction } from './middleware/securityMiddleware.js';
 import aiRoutes from './routes/aiRoutes.js';
+import arduinoRoutes from './routes/arduinoRoutes.js';
 import auraRoutes from './routes/auraRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
@@ -26,6 +27,7 @@ app.use(enforceHttpsInProduction);
 app.use(cors({ origin: env.allowedOrigin }));
 app.use(express.json({ limit: '256kb' }));
 app.use(requestLogger);
+app.use('/api/arduino', arduinoRoutes);
 app.use('/api', apiLimiter);
 
 app.use('/api', healthRoutes);

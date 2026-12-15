@@ -26,6 +26,11 @@ const PERSISTED_TABLES = [
   'automation_rules',
   'activity_logs',
   'simulation_logs',
+  'aura_conversations',
+  'aura_context_memory',
+  'aura_suggestions',
+  'aura_request_logs',
+  'device_pairing_tokens',
 ];
 
 export async function initDatabase({ forceInMemory = false, snapshotPath } = {}) {
@@ -42,6 +47,11 @@ export async function initDatabase({ forceInMemory = false, snapshotPath } = {})
       dbMode = 'postgresql';
       activeSnapshotPath = null;
     } catch (err) {
+      if (env.isProduction) {
+        throw new Error(
+          `[DB] Production PostgreSQL connection failed (${err.message}); refusing to fall back to pg-mem.`
+        );
+      }
       console.warn(
         `[DB] PostgreSQL unavailable (${err.message}); falling back to embedded pg-mem.`
       );
@@ -49,6 +59,11 @@ export async function initDatabase({ forceInMemory = false, snapshotPath } = {})
   }
 
   if (!pool) {
+    if (env.isProduction && !forceInMemory) {
+      throw new Error(
+        '[DB] Production error: PostgreSQL connection is required (pg-mem is disabled in production).'
+      );
+    }
     const mem = newDb({ autoCreateForeignKeyIndices: true });
     const adapter = mem.adapters.createPg();
     pool = new adapter.Pool();

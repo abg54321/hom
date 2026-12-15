@@ -65,7 +65,8 @@ void main() {
     await DatabaseHelper.instance.close();
   });
 
-  test('Database seeds 5 rooms, 12 devices, 6 scenes, and 4 automations', () async {
+  test('Database seeds 5 rooms, 12 devices, 6 scenes, and 4 automations',
+      () async {
     final rooms = await roomRepo.getAll();
     final devices = await deviceRepo.getAll();
     final scenes = await sceneRepo.getAll();

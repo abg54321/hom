@@ -47,6 +47,12 @@ export async function updateUserSettings(req, res, next) {
       body.manual_lon !== undefined && body.manual_lon !== null
         ? Number(body.manual_lon)
         : null;
+    if (
+      (manualLat !== null && (!Number.isFinite(manualLat) || manualLat < -90 || manualLat > 90)) ||
+      (manualLon !== null && (!Number.isFinite(manualLon) || manualLon < -180 || manualLon > 180))
+    ) {
+      return res.status(400).json({ error: 'Invalid manual_lat or manual_lon coordinates' });
+    }
     const now = new Date().toISOString();
 
     await query(

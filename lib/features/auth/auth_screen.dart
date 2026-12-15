@@ -108,7 +108,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     TextField(
                       controller: _cityCtrl,
                       decoration: InputDecoration(
-                        labelText: l10n.tr('المدينة (اختياري)', 'City (Optional)'),
+                        labelText:
+                            l10n.tr('المدينة (اختياري)', 'City (Optional)'),
                         prefixIcon: const Icon(Icons.location_city_rounded),
                       ),
                     ),
@@ -117,7 +118,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     const SizedBox(height: 12),
                     Text(
                       auth.error!,
-                      style: const TextStyle(color: NexusColors.rose, fontSize: 13),
+                      style: const TextStyle(
+                          color: NexusColors.rose, fontSize: 13),
                     ),
                   ],
                   const SizedBox(height: 18),
@@ -130,8 +132,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   ),
                   const SizedBox(height: 10),
                   TextButton(
-                    onPressed: () =>
-                        setState(() => _isRegister = !_isRegister),
+                    onPressed: () => setState(() => _isRegister = !_isRegister),
                     child: Text(
                       _isRegister
                           ? l10n.tr('لديك حساب بالفعل؟ تسجيل الدخول',

@@ -1,6 +1,7 @@
 class ActivityLogModel {
   final int? id;
-  final String eventType; // device, ai, automation, schedule, sensor, security, system
+  final String
+      eventType; // device, ai, automation, schedule, sensor, security, system
   final String source; // user, aura_ai, automation, schedule, simulation
   final String descriptionAr;
   final String descriptionEn;

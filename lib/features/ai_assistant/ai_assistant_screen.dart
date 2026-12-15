@@ -124,8 +124,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             IconButton(
               icon: const Icon(Icons.stop_circle_rounded,
                   color: NexusColors.rose),
-              onPressed: () =>
-                  ref.read(aiChatProvider.notifier).stopSpeaking(),
+              onPressed: () => ref.read(aiChatProvider.notifier).stopSpeaking(),
             ),
           IconButton(
             icon: const Icon(Icons.delete_sweep_rounded),
@@ -145,7 +144,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (ctx, i) => ActionChip(
                 backgroundColor: NexusColors.bgSurface,
-                label: Text(suggestions[i], style: const TextStyle(fontSize: 12)),
+                label:
+                    Text(suggestions[i], style: const TextStyle(fontSize: 12)),
                 onPressed: () {
                   ref.read(aiChatProvider.notifier).sendMessage(suggestions[i]);
                 },
@@ -154,33 +154,69 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           ),
           const SizedBox(height: 8),
 
+          if (chat.error != null && chat.error!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: GlassCard(
+                borderColor: NexusColors.rose.withValues(alpha: 0.6),
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded,
+                        color: NexusColors.rose, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        chat.error!,
+                        style: const TextStyle(
+                            color: NexusColors.rose, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
           if (chat.pendingConfirmation != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: GlassCard(
                 borderColor: NexusColors.rose,
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        color: NexusColors.rose),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        l10n.tr(
-                          'إجراء حساس يتطلب تأكيدك قبل التنفيذ.',
-                          'Sensitive action requires your confirmation.',
+                    Row(
+                      children: [
+                        const Icon(Icons.warning_amber_rounded,
+                            color: NexusColors.rose),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            l10n.tr(
+                              'إجراء حساس يتطلب تأكيدك قبل التنفيذ.',
+                              'Sensitive action requires your confirmation.',
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    TextButton(
-                      onPressed: () =>
-                          ref.read(aiChatProvider.notifier).cancelPending(),
-                      child: Text(l10n.tr('إلغاء', 'Cancel')),
-                    ),
-                    ElevatedButton(
-                      onPressed: () =>
-                          ref.read(aiChatProvider.notifier).confirmPending(),
-                      child: Text(l10n.tr('تأكيد', 'Confirm')),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: () =>
+                              ref.read(aiChatProvider.notifier).cancelPending(),
+                          child: Text(l10n.tr('إلغاء', 'Cancel')),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => ref
+                              .read(aiChatProvider.notifier)
+                              .confirmPending(),
+                          child: Text(l10n.tr('تأكيد', 'Confirm')),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -219,8 +255,8 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     itemCount: chat.messages.length,
                     itemBuilder: (ctx, i) {
                       final m = chat.messages[i];
@@ -274,29 +310,35 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.tr('تحليل الطاقة الذكي', 'Smart Energy Analytics'),
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                        Text(
-                          '${((chat.latestAnalyticsCard!['daily'] as Map?)?['totalKwh'] ?? 0)} kWh • ${((chat.latestAnalyticsCard!['daily'] as Map?)?['estimatedCostIqd'] ?? 0)} IQD',
-                          style: const TextStyle(
-                              color: NexusColors.amber,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.tr(
+                                'تحليل الطاقة الذكي', 'Smart Energy Analytics'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                          Text(
+                            '${((chat.latestAnalyticsCard!['daily'] as Map?)?['totalKwh'] ?? 0)} kWh • ${((chat.latestAnalyticsCard!['daily'] as Map?)?['estimatedCostIqd'] ?? 0)} IQD',
+                            style: const TextStyle(
+                                color: NexusColors.amber,
+                                fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     const Icon(Icons.bolt_rounded, color: NexusColors.amber),
                   ],
                 ),
               ),
             ),
 
-          if (chat.suggestions.where((s) => s['status'] == 'pending').isNotEmpty)
+          if (chat.suggestions
+              .where((s) => s['status'] == 'pending')
+              .isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: Builder(builder: (context) {

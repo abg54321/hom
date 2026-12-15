@@ -40,6 +40,18 @@ export async function createAutomation(userId, body) {
     throw err;
   }
 
+  if (body.target_device_id) {
+    const devCheck = await query(
+      `SELECT id FROM devices WHERE id = $1 AND home_id = $2`,
+      [body.target_device_id, homeId]
+    );
+    if (devCheck.rows.length === 0) {
+      const err = new Error('Target device not found in user home');
+      err.statusCode = 404;
+      throw err;
+    }
+  }
+
   const id = `ar_${crypto.randomUUID()}`;
   const nameAr = String(body.name_ar || 'قاعدة أتمتة').trim();
   const nameEn = String(body.name_en || 'Automation Rule').trim();

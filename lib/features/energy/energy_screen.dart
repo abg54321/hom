@@ -24,7 +24,8 @@ class EnergyScreen extends ConsumerWidget {
       decoration: const BoxDecoration(gradient: NexusColors.backgroundGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(l10n.tr('تحليل الطاقة', 'Energy Analytics'))),
+        appBar:
+            AppBar(title: Text(l10n.tr('تحليل الطاقة', 'Energy Analytics'))),
         body: homeAsync.when(
           loading: () => const NexusLoadingState(),
           error: (e, _) => NexusErrorState(message: e.toString()),
@@ -98,7 +99,11 @@ class EnergyScreen extends ConsumerWidget {
                                     color: NexusColors.textSecondary)),
                             const SizedBox(height: 6),
                             Text(
-                              '\$${dailyCost.toStringAsFixed(2)}',
+                              NexusFormatters.formatCurrency(
+                                dailyCost,
+                                currency: settings.currency,
+                                isArabic: isAr,
+                              ),
                               style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,

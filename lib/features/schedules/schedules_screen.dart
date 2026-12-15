@@ -17,119 +17,131 @@ class SchedulesScreen extends ConsumerWidget {
       BuildContext context, WidgetRef ref, HomeState home) async {
     final l10n = AppLocalizations.of(context);
     final isAr = l10n.isArabic;
+    if (home.devices.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.tr(
+            'يرجى إضافة جهاز واحد على الأقل أولاً',
+            'Please add at least one device first',
+          )),
+        ),
+      );
+      return;
+    }
     final nameCtrl = TextEditingController();
     TimeOfDay selectedTime = const TimeOfDay(hour: 22, minute: 0);
-    String targetId =
-        home.devices.isNotEmpty ? home.devices.first.id : 'dev_living_light';
+    String targetId = home.devices.first.id;
     String actionType = 'turn_off';
     String scheduleType = 'daily';
 
     try {
       await GlassBottomSheet.show(
-      context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.tr('إضافة جدول زمني', 'Add Schedule'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: nameCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.tr('اسم الجدول', 'Schedule Name'),
+        context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSheetState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.tr('إضافة جدول زمني', 'Add Schedule'),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-            ),
-            const SizedBox(height: 10),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.tr('الوقت', 'Time')),
-              trailing: TextButton(
-                onPressed: () async {
-                  final picked = await showTimePicker(
-                    context: ctx,
-                    initialTime: selectedTime,
-                  );
-                  if (picked != null) {
-                    setSheetState(() => selectedTime = picked);
-                  }
-                },
-                child: Text(selectedTime.format(ctx)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: l10n.tr('اسم الجدول', 'Schedule Name'),
+                ),
               ),
-            ),
-            DropdownButtonFormField<String>(
-              value: scheduleType,
-              dropdownColor: NexusColors.bgNavy,
-              items: [
-                DropdownMenuItem(
-                    value: 'daily', child: Text(l10n.tr('يومي', 'Daily'))),
-                DropdownMenuItem(
-                    value: 'weekly', child: Text(l10n.tr('أسبوعي', 'Weekly'))),
-                DropdownMenuItem(
-                    value: 'timer', child: Text(l10n.tr('مؤقت', 'Timer'))),
-              ],
-              onChanged: (v) =>
-                  setSheetState(() => scheduleType = v ?? 'daily'),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: targetId,
-              dropdownColor: NexusColors.bgNavy,
-              items: home.devices
-                  .map((d) => DropdownMenuItem(
-                        value: d.id,
-                        child: Text(d.localizedName(isAr)),
-                      ))
-                  .toList(),
-              onChanged: (v) => setSheetState(() => targetId = v ?? targetId),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: actionType,
-              dropdownColor: NexusColors.bgNavy,
-              items: [
-                DropdownMenuItem(
-                    value: 'turn_on',
-                    child: Text(l10n.tr('تشغيل', 'Turn ON'))),
-                DropdownMenuItem(
-                    value: 'turn_off',
-                    child: Text(l10n.tr('إطفاء', 'Turn OFF'))),
-              ],
-              onChanged: (v) =>
-                  setSheetState(() => actionType = v ?? 'turn_off'),
-            ),
-            const SizedBox(height: 16),
-            GlassButton(
-              label: l10n.tr('حفظ الجدول', 'Save Schedule'),
-              onPressed: () async {
-                final id = 'sch_${const Uuid().v4().substring(0, 6)}';
-                final title = nameCtrl.text.trim().isEmpty
-                    ? (isAr ? 'جدول تلقائي' : 'Auto Schedule')
-                    : nameCtrl.text.trim();
-                await ref.read(homeProvider.notifier).upsertSchedule(
-                      ScheduleModel(
-                        id: id,
-                        nameAr: title,
-                        nameEn: title,
-                        targetType: 'device',
-                        targetId: targetId,
-                        actionType: actionType,
-                        scheduleType: scheduleType,
-                        hour: selectedTime.hour,
-                        minute: selectedTime.minute,
-                        isEnabled: true,
-                      ),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.tr('الوقت', 'Time')),
+                trailing: TextButton(
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                      context: ctx,
+                      initialTime: selectedTime,
                     );
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-            ),
-          ],
+                    if (picked != null) {
+                      setSheetState(() => selectedTime = picked);
+                    }
+                  },
+                  child: Text(selectedTime.format(ctx)),
+                ),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: scheduleType,
+                dropdownColor: NexusColors.bgNavy,
+                items: [
+                  DropdownMenuItem(
+                      value: 'daily', child: Text(l10n.tr('يومي', 'Daily'))),
+                  DropdownMenuItem(
+                      value: 'weekly',
+                      child: Text(l10n.tr('أسبوعي', 'Weekly'))),
+                  DropdownMenuItem(
+                      value: 'timer', child: Text(l10n.tr('مؤقت', 'Timer'))),
+                ],
+                onChanged: (v) =>
+                    setSheetState(() => scheduleType = v ?? 'daily'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: targetId,
+                dropdownColor: NexusColors.bgNavy,
+                items: home.devices
+                    .map((d) => DropdownMenuItem(
+                          value: d.id,
+                          child: Text(d.localizedName(isAr)),
+                        ))
+                    .toList(),
+                onChanged: (v) => setSheetState(() => targetId = v ?? targetId),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: actionType,
+                dropdownColor: NexusColors.bgNavy,
+                items: [
+                  DropdownMenuItem(
+                      value: 'turn_on',
+                      child: Text(l10n.tr('تشغيل', 'Turn ON'))),
+                  DropdownMenuItem(
+                      value: 'turn_off',
+                      child: Text(l10n.tr('إطفاء', 'Turn OFF'))),
+                ],
+                onChanged: (v) =>
+                    setSheetState(() => actionType = v ?? 'turn_off'),
+              ),
+              const SizedBox(height: 16),
+              GlassButton(
+                label: l10n.tr('حفظ الجدول', 'Save Schedule'),
+                onPressed: () async {
+                  final id = 'sch_${const Uuid().v4().substring(0, 6)}';
+                  final title = nameCtrl.text.trim().isEmpty
+                      ? (isAr ? 'جدول تلقائي' : 'Auto Schedule')
+                      : nameCtrl.text.trim();
+                  await ref.read(homeProvider.notifier).upsertSchedule(
+                        ScheduleModel(
+                          id: id,
+                          nameAr: title,
+                          nameEn: title,
+                          targetType: 'device',
+                          targetId: targetId,
+                          actionType: actionType,
+                          scheduleType: scheduleType,
+                          hour: selectedTime.hour,
+                          minute: selectedTime.minute,
+                          isEnabled: true,
+                        ),
+                      );
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
     } finally {
       nameCtrl.dispose();
     }

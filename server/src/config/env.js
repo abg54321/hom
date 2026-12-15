@@ -38,8 +38,16 @@ export function validateProductionConfig() {
   if (!env.databaseUrl) {
     throw new Error('Production error: DATABASE_URL is required (pg-mem is disabled in production).');
   }
-  if (env.jwtSecret.includes('change_in_production')) {
-    throw new Error('Production error: JWT_SECRET must be rotated to a strong secret.');
+  const weakSecret = (s) =>
+    !s ||
+    s.length < 24 ||
+    s.includes('change_in_production') ||
+    s.includes('change_me');
+  if (weakSecret(env.jwtSecret)) {
+    throw new Error('Production error: JWT_SECRET must be rotated to a strong secret (>= 24 chars).');
+  }
+  if (weakSecret(env.jwtRefreshSecret)) {
+    throw new Error('Production error: JWT_REFRESH_SECRET must be rotated to a strong secret (>= 24 chars).');
   }
   if (env.allowedOrigin === '*') {
     console.warn('[Security] ALLOWED_ORIGIN should be restricted in production.');

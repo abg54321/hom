@@ -283,7 +283,8 @@ class SimulationEngine {
           if (newVal > 70) status = 'warning';
           break;
         case SensorType.aqi:
-          final delta = weather.condition == WeatherCondition.stormy ? 2.5 : -0.5;
+          final delta =
+              weather.condition == WeatherCondition.stormy ? 2.5 : -0.5;
           newVal = (sen.value + delta + (_rng.nextDouble() - 0.5) * 2)
               .clamp(15.0, 180.0);
           newVal = double.parse(newVal.toStringAsFixed(0));
@@ -349,7 +350,8 @@ class SimulationEngine {
     );
     await sensorRepo.upsert(updated);
     await sensorRepo.recordReading(
-      SensorReading(sensorId: sensorId, value: value, recordedAt: _simulatedTime),
+      SensorReading(
+          sensorId: sensorId, value: value, recordedAt: _simulatedTime),
     );
     await evaluateAutomations();
     onDataChanged?.call();
@@ -362,7 +364,8 @@ class SimulationEngine {
       final cam = cams[_rng.nextInt(cams.length)];
       final newState = Map<String, dynamic>.from(cam.state);
       newState['motionDetected'] = true;
-      await deviceRepo.upsert(cam.copyWith(state: newState, updatedAt: DateTime.now()));
+      await deviceRepo
+          .upsert(cam.copyWith(state: newState, updatedAt: DateTime.now()));
       _lastMotionAt = _simulatedTime;
       await activityRepo.add(
         ActivityLogModel(
@@ -608,8 +611,7 @@ class SimulationEngine {
       state: state,
       updatedAt: DateTime.now(),
     );
-    final finalDev =
-        updated.copyWith(powerWatts: computeDeviceWatts(updated));
+    final finalDev = updated.copyWith(powerWatts: computeDeviceWatts(updated));
     await deviceRepo.upsert(finalDev);
   }
 }

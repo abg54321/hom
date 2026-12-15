@@ -218,20 +218,24 @@ class MqttService {
       });
 
       this.client.on('message', async (topic, messageBuffer, packet) => {
-        const raw = messageBuffer.toString('utf8');
-        let parsed = null;
         try {
-          parsed = JSON.parse(raw);
-        } catch {
-          return;
+          const raw = messageBuffer.toString('utf8');
+          let parsed = null;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            return;
+          }
+          const parsedTopic = this.parseDeviceTopic(topic);
+          if (parsedTopic && ['state', 'telemetry'].includes(parsedTopic.channel)) {
+            await this.ingestHardwareMessage(topic, parsed);
+            return;
+          }
+          await this._recordMessage(topic, 'subscribe', packet?.qos ?? 0, raw);
+          this._dispatchLocalSubscribers(topic, raw);
+        } catch (err) {
+          this.lastError = err.message;
         }
-        const parsedTopic = this.parseDeviceTopic(topic);
-        if (parsedTopic && ['state', 'telemetry'].includes(parsedTopic.channel)) {
-          await this.ingestHardwareMessage(topic, parsed);
-          return;
-        }
-        this._recordMessage(topic, 'subscribe', packet?.qos ?? 0, raw);
-        this._dispatchLocalSubscribers(topic, raw);
       });
     } catch (err) {
       this.lastError = err.message;
@@ -332,6 +336,20 @@ class MqttService {
       lastError: this.lastError,
       recentMessageCount: this.recentMessages.length,
     };
+  }
+
+  async markStaleRealDevicesOffline(maxAgeMs = 90000) {
+    const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
+    const res = await query(
+      `UPDATE devices
+       SET is_online = FALSE, updated_at = NOW()
+       WHERE source_mode = 'real'
+         AND is_online = TRUE
+         AND (last_seen_at IS NULL OR last_seen_at < $1)
+       RETURNING id`,
+      [cutoff]
+    );
+    return res.rows.map((r) => r.id);
   }
 
   async disconnect() {

@@ -50,8 +50,8 @@ class VoiceService {
     await _stt.listen(
       listenOptions: SpeechListenOptions(
         listenMode: ListenMode.confirmation,
+        localeId: localeId,
       ),
-      localeId: localeId,
       onResult: (result) {
         if (result.recognizedWords.isNotEmpty) {
           onResult(result.recognizedWords);

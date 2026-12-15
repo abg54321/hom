@@ -56,3 +56,4 @@ server/.env
 server/data/
 server/backups/
 server/infra/mosquitto/passwd
+node_modules/

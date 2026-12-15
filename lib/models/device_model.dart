@@ -78,11 +78,11 @@ class DeviceModel {
   bool get motionDetected => state['motionDetected'] as bool? ?? false;
   String get doorState => state['doorState'] as String? ?? 'CLOSED';
   double get voltage => isOnline && isOn ? 220.0 : (isOnline ? 220.0 : 0.0);
-  double get currentAmps =>
-      isOnline && isOn ? double.parse((powerWatts / 220.0).toStringAsFixed(2)) : 0.0;
+  double get currentAmps => isOnline && isOn
+      ? double.parse((powerWatts / 220.0).toStringAsFixed(2))
+      : 0.0;
   String get sourceMode =>
-      state['sourceMode'] as String? ??
-      (isOnline ? 'simulated' : 'offline');
+      state['sourceMode'] as String? ?? (isOnline ? 'simulated' : 'offline');
 
   DeviceModel copyWith({
     String? roomId,

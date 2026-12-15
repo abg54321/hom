@@ -4,7 +4,8 @@ class SceneAction {
   final String id;
   final String sceneId;
   final String deviceId;
-  final String actionType; // turn_on, turn_off, set_brightness, set_ac_temp, lock, unlock
+  final String
+      actionType; // turn_on, turn_off, set_brightness, set_ac_temp, lock, unlock
   final Map<String, dynamic> parameters;
 
   const SceneAction({

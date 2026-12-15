@@ -64,7 +64,8 @@ void main() {
       } else if (path == '/api/devices/dev_offline/command' &&
           req.method == 'POST') {
         req.response.statusCode = 409;
-        req.response.write(jsonEncode({'error': 'Device is currently offline'}));
+        req.response
+            .write(jsonEncode({'error': 'Device is currently offline'}));
       } else if (path == '/api/aura/message' && req.method == 'POST') {
         req.response.statusCode = 200;
         req.response.write(jsonEncode({
